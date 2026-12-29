@@ -6,725 +6,208 @@
   <title>المتتبع اليومي التلقائي 24/7</title>
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#d4af37" />
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <style>
     :root {
-      --bg: #0b0b0c;
-      --card: #151518;
-      --card-2: #1d1d22;
-      --gold: #d4af37;
-      --gold-soft: rgba(212, 175, 55, 0.16);
-      --text: #f5f5f7;
-      --muted: #a1a1aa;
-      --border: #2c2c33;
-      --ok: #22c55e;
-      --walk: #38bdf8;
-      --stop: #f59e0b;
-      --danger: #ef4444;
+      --bg: #0b0b0c; --card: #151518; --card-2: #1d1d22;
+      --gold: #d4af37; --text: #f5f5f7; --muted: #a1a1aa;
+      --border: #2c2c33; --ok: #22c55e; --walk: #38bdf8; --stop: #f59e0b; --danger: #ef4444;
     }
     * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      line-height: 1.5;
-    }
-    #errorBanner {
-      display: none;
-      background: rgba(239, 68, 68, 0.15);
-      border-bottom: 1px solid var(--danger);
-      color: #fecaca;
-      padding: 8px 16px;
-      font-size: 0.84rem;
-    }
-    header {
-      position: sticky;
-      top: 0;
-      z-index: 50;
-      background: rgba(11, 11, 12, 0.94);
-      backdrop-filter: blur(10px);
-      border-bottom: 1px solid var(--border);
-      padding: 12px 16px;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      align-items: center;
-      justify-content: space-between;
-    }
-    .brand { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-    .brand h1 { margin: 0; font-size: 1.05rem; color: var(--gold); }
-    .badge {
-      font-size: 0.78rem;
-      padding: 3px 10px;
-      border-radius: 999px;
-      border: 1px solid var(--border);
-      background: var(--card-2);
-    }
-    .badge.drive { border-color: var(--ok); color: var(--ok); }
-    .badge.walk { border-color: var(--walk); color: var(--walk); }
-    .badge.stop { border-color: var(--stop); color: var(--stop); }
+    body { margin: 0; font-family: system-ui, Tahoma, Arial, sans-serif; background: var(--bg); color: var(--text); }
+    header { position: sticky; top: 0; z-index: 20; background: #0b0b0c; border-bottom: 1px solid var(--border); padding: 12px; display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; }
+    h1 { margin: 0; font-size: 1rem; color: var(--gold); }
     .actions { display: flex; flex-wrap: wrap; gap: 8px; }
-    button, label.btn {
-      cursor: pointer;
-      border: 1px solid var(--border);
-      background: var(--card-2);
-      color: var(--text);
-      padding: 8px 12px;
-      border-radius: 10px;
-      font-size: 0.85rem;
-      font-weight: 600;
-      transition: 0.15s ease;
-    }
-    button:hover, label.btn:hover { border-color: var(--gold); }
+    button, label.btn { cursor: pointer; border: 1px solid var(--border); background: var(--card-2); color: var(--text); padding: 8px 12px; border-radius: 10px; font-size: 0.85rem; font-weight: 700; }
     button.primary { background: var(--gold); color: #0b0b0c; border-color: var(--gold); }
-    button.danger { border-color: rgba(239, 68, 68, 0.5); color: #fca5a5; }
-    main { max-width: 1220px; margin: 0 auto; padding: 16px; display: grid; gap: 16px; }
-    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
-    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; }
-    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px; }
-    .stat-label { color: var(--muted); font-size: 0.82rem; }
-    .stat-val { font-size: 1.45rem; font-weight: 700; color: var(--gold); margin-top: 4px; }
-    .stat-sub { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
-    .progress-wrap { width: 100%; height: 8px; background: var(--card-2); border-radius: 999px; overflow: hidden; margin-top: 8px; }
-    .progress-bar { height: 100%; width: 0%; background: var(--stop); transition: width 0.4s ease; }
-    #map {
-      width: 100%;
-      height: 360px;
-      border-radius: 12px;
-      border: 1px solid var(--border);
-      background: var(--card-2);
-    }
-    .fallback-box {
-      width: 100%;
-      min-height: 240px;
-      border-radius: 12px;
-      border: 1px dashed var(--border);
-      background: var(--card-2);
-      padding: 14px;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      gap: 8px;
-      color: var(--muted);
-      font-size: 0.86rem;
-      text-align: center;
-    }
-    .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
-    .tab.active { background: var(--gold-soft); border-color: var(--gold); color: var(--gold); }
-    table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
-    th, td { padding: 9px 10px; border-bottom: 1px solid var(--border); text-align: right; }
+    button.danger { border-color: var(--danger); color: #fca5a5; }
+    main { max-width: 1100px; margin: 0 auto; padding: 14px; display: grid; gap: 12px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px; }
+    .label { color: var(--muted); font-size: 0.8rem; }
+    .val { color: var(--gold); font-size: 1.35rem; font-weight: 700; margin-top: 4px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    th, td { border-bottom: 1px solid var(--border); padding: 8px; text-align: right; }
     th { color: var(--gold); background: var(--card-2); }
-    .table-wrap { overflow-x: auto; }
-    .note {
-      font-size: 0.82rem;
-      color: var(--muted);
-      background: var(--card-2);
-      border-right: 3px solid var(--gold);
-      padding: 10px 12px;
-      border-radius: 8px;
-    }
-    input[type="file"] { display: none; }
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(0, 0, 0, 0.72);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      z-index: 100;
-      padding: 16px;
-    }
-    .modal-backdrop.open { display: flex; }
-    .modal { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 18px; max-width: 380px; width: 100%; }
+    #log { font-size: 0.8rem; color: #fde68a; background: var(--card-2); padding: 8px 10px; border-radius: 8px; }
   </style>
 </head>
 <body>
-  <div id="errorBanner"></div>
   <header>
-    <div class="brand">
+    <div>
       <h1>المتتبع اليومي التلقائي 24/7</h1>
-      <span id="statusBadge" class="badge stop">متوقف</span>
-      <span id="wakeBadge" class="badge">Wake Lock: غير مفعّل</span>
+      <span id="statusBadge" style="font-size:0.8rem;color:var(--stop)">متوقف</span>
     </div>
     <div class="actions">
-      <button id="btnToggleWatch" class="primary">تشغيل المراقبة 24/7</button>
-      <button id="btnSim">تشغيل محاكاة سريعة</button>
-      <button id="btnFinishTrip">إنهاء الرحلة الحالية</button>
-      <button id="btnExportJson">تصدير JSON</button>
-      <button id="btnExportCsv">تصدير CSV</button>
+      <button id="btnToggleWatch" class="primary" onclick="toggleWatch()">تشغيل المراقبة 24/7</button>
+      <button id="btnSim" onclick="toggleSim()">تشغيل محاكاة سريعة</button>
+      <button onclick="finishTrip()">إنهاء الرحلة الحالية</button>
+      <button onclick="exportJson()">تصدير JSON</button>
+      <button onclick="exportCsv()">تصدير CSV</button>
       <label class="btn" for="importFile">استيراد JSON</label>
-      <input id="importFile" type="file" accept="application/json" />
-      <button id="btnClear" class="danger">حذف الكل</button>
+      <input id="importFile" type="file" accept="application/json" style="display:none" onchange="importJson(event)" />
+      <button class="danger" onclick="clearAll()">حذف الكل</button>
     </div>
   </header>
 
   <main>
-    <section class="grid-4">
-      <div class="card">
-        <div class="stat-label">السرعة الحالية</div>
-        <div id="speedVal" class="stat-val">0.0 كم/س</div>
-        <div id="modeText" class="stat-sub">الوضع: توقف</div>
-      </div>
-      <div class="card">
-        <div class="stat-label">الرحلة النشطة (كم / خطوات)</div>
-        <div id="activeDist" class="stat-val">0.00 كم</div>
-        <div id="activeSteps" class="stat-sub">خطوات المشي: 0 | مدة: 00:00</div>
-      </div>
-      <div class="card">
-        <div class="stat-label">عدّاد التوقف التلقائي (5 دقائق)</div>
-        <div id="stopTimerVal" class="stat-val">05:00</div>
-        <div class="progress-wrap"><div id="stopBar" class="progress-bar"></div></div>
-      </div>
-      <div class="card">
-        <div class="stat-label">ملخص اليوم</div>
-        <div id="todayKm" class="stat-val">0.00 كم</div>
-        <div id="todaySub" class="stat-sub">قيادة: 0.00 س | خطوات: 0</div>
-      </div>
-    </section>
-
-    <section class="note">
-      <strong>قواعد الحساب التلقائي:</strong> السرعة &gt; 5 كم/س = <strong>قيادة سيارة</strong>، السرعة &lt; 5 كم/س (مع حركة) = <strong>مشي وحساب الخطوات</strong>، والتوقف المتواصل لمدة <strong>5 دقائق (300 ثانية)</strong> ينهي الرحلة ويحفظها تلقائياً.
-    </section>
-
-    <section class="grid-2">
-      <div class="card">
-        <h3 style="margin:0 0 10px;color:var(--gold)">خريطة المسار المباشر / المحدد</h3>
-        <div id="map"></div>
-      </div>
-      <div class="card">
-        <div class="tabs">
-          <button class="tab active" data-period="daily">يومي</button>
-          <button class="tab" data-period="weekly">أسبوعي</button>
-          <button class="tab" data-period="monthly">شهري</button>
-          <button class="tab" data-period="yearly">سنوي</button>
-        </div>
-        <div id="chartWrap">
-          <canvas id="summaryChart" height="220"></canvas>
-        </div>
-      </div>
+    <div id="log">جاهز — اضغط "تشغيل محاكاة سريعة" أو "تشغيل المراقبة 24/7".</div>
+    <section class="grid">
+      <div class="card"><div class="label">السرعة الحالية</div><div id="speedVal" class="val">0.0 كم/س</div><div id="modeText" class="label">الوضع: توقف</div></div>
+      <div class="card"><div class="label">الرحلة النشطة</div><div id="activeDist" class="val">0.00 كم</div><div id="activeSteps" class="label">خطوات: 0 | مدة: 00:00</div></div>
+      <div class="card"><div class="label">عدّاد التوقف (5 دقائق)</div><div id="stopTimerVal" class="val">05:00</div><div class="label">إنهاء تلقائي عند التوقف</div></div>
+      <div class="card"><div class="label">ملخص اليوم</div><div id="todayKm" class="val">0.00 كم</div><div id="todaySub" class="label">قيادة: 0.00 س | خطوات: 0</div></div>
     </section>
 
     <section class="card">
-      <h3 style="margin:0 0 10px;color:var(--gold)">جدول الملخص الزمني</h3>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>الفترة</th>
-              <th>الرحلات</th>
-              <th>إجمالي المسافة (كم)</th>
-              <th>ساعات القيادة</th>
-              <th>ساعات المشي</th>
-              <th>الخطوات</th>
-            </tr>
-          </thead>
-          <tbody id="summaryBody"></tbody>
-        </table>
-      </div>
-    </section>
-
-    <section class="card">
-      <h3 style="margin:0 0 10px;color:var(--gold)">سجل الرحلات المحفوظة</h3>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>التاريخ</th>
-              <th>النوع الغالب</th>
-              <th>المسافة (كم)</th>
-              <th>مدة القيادة</th>
-              <th>الخطوات</th>
-              <th>عرض</th>
-            </tr>
-          </thead>
-          <tbody id="tripsBody"></tbody>
-        </table>
-      </div>
+      <h3 style="margin:0 0 8px;color:var(--gold)">سجل الرحلات</h3>
+      <table>
+        <thead><tr><th>التاريخ</th><th>النوع</th><th>المسافة (كم)</th><th>القيادة (س)</th><th>الخطوات</th></tr></thead>
+        <tbody id="tripsBody"></tbody>
+      </table>
     </section>
   </main>
 
-  <div id="confirmModal" class="modal-backdrop">
-    <div class="modal">
-      <h3 style="margin:0 0 8px;color:var(--gold)">تأكيد الحذف</h3>
-      <p style="margin:0 0 16px;color:var(--muted)">هل تريد حذف جميع الرحلات المحفوظة محلياً؟</p>
-      <div style="display:flex;gap:8px;justify-content:flex-end">
-        <button id="cancelClear">إلغاء</button>
-        <button id="confirmClear" class="danger">حذف نهائي</button>
-      </div>
-    </div>
-  </div>
-
   <script>
-    const banner = document.getElementById("errorBanner");
-    function showBanner(msg) {
-      banner.style.display = "block";
-      banner.textContent = "تنبيه: " + msg;
-    }
-    window.addEventListener("error", (e) => {
-      showBanner(e.message || "حدث خطأ غير متوقع في السكربت.");
-    });
+    const KEY = "trip_tracker_safe_v1";
+    const STOP_MS = 5 * 60 * 1000;
+    let state = JSON.parse(localStorage.getItem(KEY) || '{"trips":[]}');
+    let watchId = null, simTimer = null, activeTrip = null, stopSince = null;
 
-    const STORAGE_KEY = "auto_trip_tracker_24_7_v1";
-    const STOP_TIMEOUT_MS = 5 * 60 * 1000;
-    const STEP_LENGTH_M = 0.75;
+    const log = (m) => { document.getElementById("log").textContent = m; };
+    const save = () => localStorage.setItem(KEY, JSON.stringify(state));
 
-    let state = loadState();
-    let watchId = null;
-    let wakeLock = null;
-    let simTimer = null;
-    let activeTrip = null;
-    let stopSince = null;
-    let currentPeriod = "daily";
-
-    let map = null;
-    let routeGroup = null;
-    let mapReady = false;
-
-    function initMapSafe() {
-      if (typeof L === "undefined") {
-        document.getElementById("map").innerHTML =
-          '<div class="fallback-box">تعذّر تحميل مكتبة الخرائط (Leaflet) من الشبكة. الحسابات والجدول يعملان طبيعياً.</div>';
-        showBanner("تعذّر تحميل Leaflet من الشبكة (تم تفعيل الوضع البديل).");
-        return;
-      }
-      try {
-        map = L.map("map").setView([31.835, 47.145], 13);
-        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-          maxZoom: 19,
-          attribution: "&copy; OpenStreetMap"
-        }).addTo(map);
-        routeGroup = L.layerGroup().addTo(map);
-        mapReady = true;
-        setTimeout(() => { try { map.invalidateSize(); } catch {} }, 300);
-      } catch (err) {
-        mapReady = false;
-        showBanner("تعذّر تهيئة الخريطة: " + err.message);
-      }
+    function haversineM(a, b, c, d) {
+      const R = 6371000, p1 = a*Math.PI/180, p2 = c*Math.PI/180;
+      const dp = (c-a)*Math.PI/180, dl = (d-b)*Math.PI/180;
+      const x = Math.sin(dp/2)**2 + Math.cos(p1)*Math.cos(p2)*Math.sin(dl/2)**2;
+      return 2 * R * Math.atan2(Math.sqrt(x), Math.sqrt(1-x));
     }
 
-    let chart = null;
-    let chartReady = false;
-
-    function initChartSafe() {
-      if (typeof Chart === "undefined") {
-        document.getElementById("chartWrap").innerHTML =
-          '<div class="fallback-box">تعذّر تحميل مكتبة الرسوم البيانية (Chart.js) من الشبكة. راجع جدول الملخص الزمني بالأسفل.</div>';
-        showBanner("تعذّر تحميل Chart.js من الشبكة (تم تفعيل الوضع البديل).");
-        return;
-      }
-      try {
-        const ctx = document.getElementById("summaryChart");
-        chart = new Chart(ctx, {
-          type: "bar",
-          data: {
-            labels: [],
-            datasets: [{ label: "المسافة (كم)", data: [], backgroundColor: "#d4af37", borderRadius: 6 }]
-          },
-          options: {
-            responsive: true,
-            plugins: { legend: { labels: { color: "#f5f5f7" } } },
-            scales: {
-              x: { ticks: { color: "#a1a1aa" } },
-              y: { ticks: { color: "#a1a1aa" } }
-            }
-          }
-        });
-        chartReady = true;
-      } catch (err) {
-        chartReady = false;
-        showBanner("تعذّر تهيئة الرسم البياني: " + err.message);
-      }
-    }
-
-    function loadState() {
-      try {
-        return JSON.parse(localStorage.getItem(STORAGE_KEY)) || { trips: [] };
-      } catch {
-        return { trips: [] };
-      }
-    }
-
-    function saveState() {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      } catch (err) {
-        showBanner("تعذّر حفظ البيانات محلياً: " + err.message);
-      }
-    }
-
-    function haversineMeters(lat1, lon1, lat2, lon2) {
-      const R = 6371000;
-      const p1 = lat1 * Math.PI / 180;
-      const p2 = lat2 * Math.PI / 180;
-      const dp = (lat2 - lat1) * Math.PI / 180;
-      const dl = (lon2 - lon1) * Math.PI / 180;
-      const a = Math.sin(dp / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2;
-      return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-    }
-
-    function classifySpeed(speedKmh, distMeters) {
-      if (speedKmh > 5) return "drive";
-      if (distMeters >= 1.5 || speedKmh >= 0.6) return "walk";
-      return "stop";
-    }
-
-    function ingestPoint(lat, lon, ts = Date.now(), providedSpeedKmh = null) {
+    function ingest(lat, lon, ts, speedKmh) {
       let distM = 0;
-      let speedKmh = 0;
-
-      if (activeTrip && activeTrip.points.length > 0) {
-        const prev = activeTrip.points[activeTrip.points.length - 1];
-        distM = haversineMeters(prev.lat, prev.lon, lat, lon);
-        const dtHours = Math.max((ts - prev.ts) / 3600000, 1 / 3600);
-        speedKmh = providedSpeedKmh !== null ? providedSpeedKmh : (distM / 1000) / dtHours;
-      } else if (providedSpeedKmh !== null) {
-        speedKmh = providedSpeedKmh;
+      if (activeTrip && activeTrip.last) {
+        distM = haversineM(activeTrip.last.lat, activeTrip.last.lon, lat, lon);
       }
-
-      const mode = classifySpeed(speedKmh, distM);
-
+      const mode = speedKmh > 5 ? "drive" : (speedKmh >= 0.6 || distM >= 1.5 ? "walk" : "stop");
       if (mode !== "stop" && !activeTrip) {
-        activeTrip = {
-          id: "trip_" + ts,
-          startTs: ts,
-          endTs: ts,
-          points: [],
-          driveMeters: 0,
-          walkMeters: 0,
-          driveMs: 0,
-          walkMs: 0,
-          steps: 0
-        };
+        activeTrip = { startTs: ts, endTs: ts, last: null, driveM: 0, walkM: 0, driveMs: 0, walkMs: 0, steps: 0 };
       }
-
       if (activeTrip) {
-        const prev = activeTrip.points[activeTrip.points.length - 1];
-        const dtMs = prev ? Math.min(Math.max(ts - prev.ts, 1000), 60000) : 1000;
-
-        activeTrip.points.push({ lat, lon, ts, mode, speedKmh });
+        const dt = activeTrip.last ? Math.min(Math.max(ts - activeTrip.last.ts, 1000), 60000) : 1000;
         activeTrip.endTs = ts;
-
-        if (mode === "drive") {
-          stopSince = null;
-          activeTrip.driveMeters += distM;
-          activeTrip.driveMs += dtMs;
-        } else if (mode === "walk") {
-          stopSince = null;
-          activeTrip.walkMeters += distM;
-          activeTrip.walkMs += dtMs;
-          const stepDist = distM > 0 ? distM : (speedKmh / 3.6) * (dtMs / 1000);
-          activeTrip.steps += Math.max(1, Math.round(stepDist / STEP_LENGTH_M));
-        } else {
-          if (!stopSince) stopSince = ts;
-          if (ts - stopSince >= STOP_TIMEOUT_MS) finalizeActiveTrip();
-        }
+        activeTrip.last = { lat, lon, ts };
+        if (mode === "drive") { stopSince = null; activeTrip.driveM += distM; activeTrip.driveMs += dt; }
+        else if (mode === "walk") { stopSince = null; activeTrip.walkM += distM; activeTrip.walkMs += dt; activeTrip.steps += Math.max(1, Math.round((distM || speedKmh/3.6*(dt/1000))/0.75)); }
+        else { if (!stopSince) stopSince = ts; if (ts - stopSince >= STOP_MS) finishTrip(); }
       }
-
-      updateBadge(mode);
       document.getElementById("speedVal").textContent = speedKmh.toFixed(1) + " كم/س";
-      document.getElementById("modeText").textContent =
-        "الوضع: " + (mode === "drive" ? "قيادة سيارة" : mode === "walk" ? "مشي" : "توقف");
-      drawRoute(activeTrip ? activeTrip.points : []);
-      renderActiveStats(ts);
+      document.getElementById("modeText").textContent = "الوضع: " + (mode === "drive" ? "قيادة سيارة" : mode === "walk" ? "مشي" : "توقف");
+      document.getElementById("statusBadge").textContent = mode === "drive" ? "قيادة سيارة" : mode === "walk" ? "مشي" : "توقف";
+      renderActive(ts);
     }
 
-    function finalizeActiveTrip() {
-      if (!activeTrip || activeTrip.points.length < 2) {
-        activeTrip = null;
-        stopSince = null;
-        return;
-      }
-      const totalMeters = activeTrip.driveMeters + activeTrip.walkMeters;
-      const dominantMode = activeTrip.driveMeters >= activeTrip.walkMeters ? "drive" : "walk";
-      state.trips.unshift({
-        id: activeTrip.id,
-        date: new Date(activeTrip.startTs).toISOString().slice(0, 10),
-        startTs: activeTrip.startTs,
-        endTs: activeTrip.endTs,
-        dominantMode,
-        distanceKm: +(totalMeters / 1000).toFixed(3),
-        driveHours: +(activeTrip.driveMs / 3600000).toFixed(3),
-        walkHours: +(activeTrip.walkMs / 3600000).toFixed(3),
-        steps: activeTrip.steps,
-        points: activeTrip.points
-      });
-      saveState();
-      activeTrip = null;
-      stopSince = null;
-      renderAll();
-    }
-
-    function updateBadge(mode) {
-      const el = document.getElementById("statusBadge");
-      el.className = "badge " + mode;
-      el.textContent = mode === "drive" ? "قيادة سيارة" : mode === "walk" ? "مشي" : "توقف";
-    }
-
-    function drawRoute(points) {
-      if (!mapReady || !routeGroup || !map) return;
-      try {
-        routeGroup.clearLayers();
-        if (!points || points.length < 2) return;
-        for (let i = 1; i < points.length; i++) {
-          const p1 = points[i - 1];
-          const p2 = points[i];
-          const color = p2.mode === "drive" ? "#22c55e" : p2.mode === "walk" ? "#38bdf8" : "#f59e0b";
-          L.polyline([[p1.lat, p1.lon], [p2.lat, p2.lon]], { color, weight: 5 }).addTo(routeGroup);
-        }
-        const last = points[points.length - 1];
-        map.invalidateSize();
-        map.panTo([last.lat, last.lon]);
-      } catch (err) {
-        showBanner("تعذّر رسم المسار: " + err.message);
-      }
-    }
-
-    function renderActiveStats(now = Date.now()) {
+    function renderActive(now = Date.now()) {
       if (!activeTrip) {
         document.getElementById("activeDist").textContent = "0.00 كم";
-        document.getElementById("activeSteps").textContent = "خطوات المشي: 0 | مدة: 00:00";
+        document.getElementById("activeSteps").textContent = "خطوات: 0 | مدة: 00:00";
         document.getElementById("stopTimerVal").textContent = "05:00";
-        document.getElementById("stopBar").style.width = "0%";
         return;
       }
-      const totalKm = (activeTrip.driveMeters + activeTrip.walkMeters) / 1000;
-      const elapsedSec = Math.floor((activeTrip.endTs - activeTrip.startTs) / 1000);
-      const mm = String(Math.floor(elapsedSec / 60)).padStart(2, "0");
-      const ss = String(elapsedSec % 60).padStart(2, "0");
-      document.getElementById("activeDist").textContent = totalKm.toFixed(2) + " كم";
-      document.getElementById("activeSteps").textContent = `خطوات المشي: ${activeTrip.steps} | مدة: ${mm}:${ss}`;
-
-      const stoppedMs = stopSince ? Math.min(now - stopSince, STOP_TIMEOUT_MS) : 0;
-      const remSec = Math.max(0, Math.ceil((STOP_TIMEOUT_MS - stoppedMs) / 1000));
-      document.getElementById("stopTimerVal").textContent =
-        String(Math.floor(remSec / 60)).padStart(2, "0") + ":" + String(remSec % 60).padStart(2, "0");
-      document.getElementById("stopBar").style.width = ((stoppedMs / STOP_TIMEOUT_MS) * 100) + "%";
+      const km = (activeTrip.driveM + activeTrip.walkM) / 1000;
+      const sec = Math.floor((activeTrip.endTs - activeTrip.startTs) / 1000);
+      document.getElementById("activeDist").textContent = km.toFixed(2) + " كم";
+      document.getElementById("activeSteps").textContent = `خطوات: ${activeTrip.steps} | مدة: ${String(Math.floor(sec/60)).padStart(2,"0")}:${String(sec%60).padStart(2,"0")}`;
+      const rem = Math.max(0, Math.ceil((STOP_MS - (stopSince ? Math.min(now - stopSince, STOP_MS) : 0)) / 1000));
+      document.getElementById("stopTimerVal").textContent = `${String(Math.floor(rem/60)).padStart(2,"0")}:${String(rem%60).padStart(2,"0")}`;
     }
 
-    function getPeriodKey(dateStr, period) {
-      const d = new Date(dateStr + "T00:00:00");
-      if (period === "daily") return dateStr;
-      if (period === "monthly") return dateStr.slice(0, 7);
-      if (period === "yearly") return dateStr.slice(0, 4);
-      const tmp = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
-      const dayNum = tmp.getUTCDay() || 7;
-      tmp.setUTCDate(tmp.getUTCDate() + 4 - dayNum);
-      const yearStart = new Date(Date.UTC(tmp.getUTCFullYear(), 0, 1));
-      const weekNo = Math.ceil((((tmp - yearStart) / 86400000) + 1) / 7);
-      return `${tmp.getUTCFullYear()}-W${String(weekNo).padStart(2, "0")}`;
+    function finishTrip() {
+      if (!activeTrip) { log("لا توجد رحلة نشطة لإنهائها."); return; }
+      const km = (activeTrip.driveM + activeTrip.walkM) / 1000;
+      state.trips.unshift({
+        date: new Date(activeTrip.startTs).toISOString().slice(0, 10),
+        mode: activeTrip.driveM >= activeTrip.walkM ? "سيارة" : "مشي",
+        km: +km.toFixed(3),
+        driveHours: +(activeTrip.driveMs / 3600000).toFixed(3),
+        steps: activeTrip.steps
+      });
+      save();
+      activeTrip = null; stopSince = null;
+      renderTrips();
+      renderActive();
+      log("تم حفظ الرحلة تلقائياً.");
     }
 
-    function buildSummary(period) {
-      const mapAgg = new Map();
-      for (const t of state.trips) {
-        const key = getPeriodKey(t.date, period);
-        if (!mapAgg.has(key)) {
-          mapAgg.set(key, { key, trips: 0, km: 0, driveHours: 0, walkHours: 0, steps: 0 });
-        }
-        const row = mapAgg.get(key);
-        row.trips += 1;
-        row.km += t.distanceKm || 0;
-        row.driveHours += t.driveHours || 0;
-        row.walkHours += t.walkHours || 0;
-        row.steps += t.steps || 0;
-      }
-      return Array.from(mapAgg.values()).sort((a, b) => a.key.localeCompare(b.key));
-    }
-
-    function renderAll() {
-      const dailyRows = buildSummary("daily");
-      const todayKey = new Date().toISOString().slice(0, 10);
-      const today = dailyRows.find(r => r.key === todayKey) || { km: 0, driveHours: 0, steps: 0 };
-      document.getElementById("todayKm").textContent = today.km.toFixed(2) + " كم";
-      document.getElementById("todaySub").textContent =
-        `قيادة: ${today.driveHours.toFixed(2)} س | خطوات: ${today.steps}`;
-
-      const rows = buildSummary(currentPeriod);
-      document.getElementById("summaryBody").innerHTML = rows.length ? rows.map(r => `
-        <tr>
-          <td>${r.key}</td>
-          <td>${r.trips}</td>
-          <td>${r.km.toFixed(2)}</td>
-          <td>${r.driveHours.toFixed(2)}</td>
-          <td>${r.walkHours.toFixed(2)}</td>
-          <td>${r.steps}</td>
-        </tr>
-      `).join("") : `<tr><td colspan="6" style="text-align:center;color:var(--muted)">لا توجد بيانات بعد</td></tr>`;
-
-      if (chartReady && chart) {
-        chart.data.labels = rows.map(r => r.key);
-        chart.data.datasets[0].data = rows.map(r => +r.km.toFixed(2));
-        chart.update();
-      }
-
-      document.getElementById("tripsBody").innerHTML = state.trips.length ? state.trips.map((t, idx) => `
-        <tr>
-          <td>${t.date}</td>
-          <td>${t.dominantMode === "drive" ? "سيارة" : "مشي"}</td>
-          <td>${t.distanceKm.toFixed(2)}</td>
-          <td>${t.driveHours.toFixed(2)} س</td>
-          <td>${t.steps}</td>
-          <td><button onclick="viewTrip(${idx})">خريطة</button></td>
-        </tr>
-      `).join("") : `<tr><td colspan="6" style="text-align:center;color:var(--muted)">لا توجد رحلات محفوظة</td></tr>`;
-    }
-
-    window.viewTrip = function(idx) {
-      const t = state.trips[idx];
-      if (!t || !t.points?.length) return;
-      if (!mapReady) {
-        showBanner("الخريطة غير متاحة حالياً؛ راجع إحداثيات الرحلة في النسخة المصدّرة.");
-        return;
-      }
-      drawRoute(t.points);
-      map.fitBounds(t.points.map(p => [p.lat, p.lon]));
-    };
-
-    async function requestWakeLock() {
-      try {
-        if ("wakeLock" in navigator) {
-          wakeLock = await navigator.wakeLock.request("screen");
-          document.getElementById("wakeBadge").textContent = "Wake Lock: مفعّل";
-        }
-      } catch {
-        document.getElementById("wakeBadge").textContent = "Wake Lock: غير متاح";
-      }
-    }
-
-    document.getElementById("btnToggleWatch").addEventListener("click", async () => {
-      if (watchId !== null) {
-        navigator.geolocation.clearWatch(watchId);
-        watchId = null;
-        if (wakeLock) { await wakeLock.release(); wakeLock = null; }
-        document.getElementById("btnToggleWatch").textContent = "تشغيل المراقبة 24/7";
-        document.getElementById("wakeBadge").textContent = "Wake Lock: غير مفعّل";
-        return;
-      }
-      if (!("geolocation" in navigator)) {
-        showBanner("المتصفح لا يدعم GPS.");
-        return;
-      }
-      await requestWakeLock();
-      watchId = navigator.geolocation.watchPosition(
-        pos => {
-          const speedKmh = pos.coords.speed !== null && pos.coords.speed >= 0 ? pos.coords.speed * 3.6 : null;
-          ingestPoint(pos.coords.latitude, pos.coords.longitude, pos.timestamp, speedKmh);
-        },
-        err => showBanner("خطأ GPS: " + err.message),
-        { enableHighAccuracy: true, maximumAge: 3000, timeout: 15000 }
-      );
-      document.getElementById("btnToggleWatch").textContent = "إيقاف المراقبة";
-    });
-
-    document.getElementById("btnSim").addEventListener("click", () => {
+    function toggleSim() {
       const btn = document.getElementById("btnSim");
-      if (simTimer) {
-        clearInterval(simTimer);
-        simTimer = null;
-        btn.textContent = "تشغيل محاكاة سريعة";
-        return;
-      }
+      if (simTimer) { clearInterval(simTimer); simTimer = null; btn.textContent = "تشغيل محاكاة سريعة"; log("تم إيقاف المحاكاة."); return; }
       btn.textContent = "إيقاف المحاكاة";
-      let step = 0;
-      let lat = 31.835, lon = 47.145;
-      let simTime = Date.now();
-
+      let step = 0, lat = 31.835, lon = 47.145, t = Date.now();
       const tick = () => {
-        try {
-          step++;
-          simTime += 15000;
-          if (step <= 6) {
-            lat += 0.00004;
-            ingestPoint(lat, lon, simTime, 3.2);
-          } else if (step <= 16) {
-            lat += 0.0008; lon += 0.0005;
-            ingestPoint(lat, lon, simTime, 55);
-          } else {
-            stopSince = simTime - STOP_TIMEOUT_MS - 1000;
-            ingestPoint(lat, lon, simTime, 0);
-            clearInterval(simTimer);
-            simTimer = null;
-            btn.textContent = "تشغيل محاكاة سريعة";
-          }
-        } catch (err) {
-          clearInterval(simTimer);
-          simTimer = null;
-          btn.textContent = "تشغيل محاكاة سريعة";
-          showBanner("خطأ في المحاكاة: " + err.message);
-        }
+        step++; t += 15000;
+        if (step <= 5) { lat += 0.00005; ingest(lat, lon, t, 3.4); log(`محاكاة مشي (${step}/5)`); }
+        else if (step <= 12) { lat += 0.0009; lon += 0.0005; ingest(lat, lon, t, 60); log(`محاكاة قيادة (${step}/12)`); }
+        else { stopSince = t - STOP_MS - 1000; ingest(lat, lon, t, 0); clearInterval(simTimer); simTimer = null; btn.textContent = "تشغيل محاكاة سريعة"; }
       };
-
       tick();
       simTimer = setInterval(tick, 900);
-    });
+    }
 
-    document.getElementById("btnFinishTrip").addEventListener("click", finalizeActiveTrip);
+    function toggleWatch() {
+      const btn = document.getElementById("btnToggleWatch");
+      if (watchId !== null) { navigator.geolocation.clearWatch(watchId); watchId = null; btn.textContent = "تشغيل المراقبة 24/7"; log("تم إيقاف GPS."); return; }
+      if (!navigator.geolocation) { log("المتصفح لا يدعم GPS."); return; }
+      watchId = navigator.geolocation.watchPosition(
+        (p) => ingest(p.coords.latitude, p.coords.longitude, p.timestamp, p.coords.speed > 0 ? p.coords.speed * 3.6 : 0),
+        (e) => log("خطأ GPS: " + e.message),
+        { enableHighAccuracy: true, maximumAge: 3000, timeout: 15000 }
+      );
+      btn.textContent = "إيقاف المراقبة";
+      log("تم تفعيل GPS.");
+    }
 
-    document.querySelectorAll(".tab").forEach(btn => {
-      btn.addEventListener("click", () => {
-        document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
-        btn.classList.add("active");
-        currentPeriod = btn.dataset.period;
-        renderAll();
-      });
-    });
-
-    document.getElementById("btnExportJson").addEventListener("click", () => {
-      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+    function exportJson() {
       const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = "trips-backup.json";
-      a.click();
-    });
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2)], { type: "application/json" }));
+      a.download = "trips.json"; a.click();
+    }
 
-    document.getElementById("btnExportCsv").addEventListener("click", () => {
-      const lines = ["date,mode,distance_km,drive_hours,walk_hours,steps"];
-      for (const t of state.trips) {
-        lines.push(`${t.date},${t.dominantMode},${t.distanceKm},${t.driveHours},${t.walkHours},${t.steps}`);
-      }
-      const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+    function exportCsv() {
+      const rows = ["date,mode,km,drive_hours,steps", ...state.trips.map(t => `${t.date},${t.mode},${t.km},${t.driveHours},${t.steps}`)];
       const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = "trips-summary.csv";
-      a.click();
-    });
+      a.href = URL.createObjectURL(new Blob([rows.join("\n")], { type: "text/csv;charset=utf-8;" }));
+      a.download = "trips.csv"; a.click();
+    }
 
-    document.getElementById("importFile").addEventListener("change", e => {
-      const file = e.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        try {
-          const parsed = JSON.parse(reader.result);
-          if (Array.isArray(parsed.trips)) {
-            state.trips = [...parsed.trips, ...state.trips];
-            saveState();
-            renderAll();
-          }
-        } catch {
-          showBanner("ملف JSON غير صالح.");
-        }
+    function importJson(e) {
+      const f = e.target.files[0]; if (!f) return;
+      const r = new FileReader();
+      r.onload = () => {
+        try { const d = JSON.parse(r.result); if (Array.isArray(d.trips)) { state.trips = [...d.trips, ...state.trips]; save(); renderTrips(); log("تم الاستيراد."); } }
+        catch { log("ملف JSON غير صالح."); }
       };
-      reader.readAsText(file);
-    });
+      r.readAsText(f);
+    }
 
-    const modal = document.getElementById("confirmModal");
-    document.getElementById("btnClear").addEventListener("click", () => modal.classList.add("open"));
-    document.getElementById("cancelClear").addEventListener("click", () => modal.classList.remove("open"));
-    document.getElementById("confirmClear").addEventListener("click", () => {
-      state.trips = [];
-      saveState();
-      renderAll();
-      modal.classList.remove("open"));
-    });
+    function clearAll() {
+      state.trips = []; save(); renderTrips(); log("تم حذف جميع الرحلات.");
+    }
 
-    initMapSafe();
-    initChartSafe();
-    setInterval(() => renderActiveStats(Date.now()), 1000);
-    renderAll();
+    function renderTrips() {
+      const today = new Date().toISOString().slice(0, 10);
+      const tRows = state.trips.filter(t => t.date === today);
+      const km = tRows.reduce((s, x) => s + (x.km || 0), 0);
+      const hrs = tRows.reduce((s, x) => s + (x.driveHours || 0), 0);
+      const steps = tRows.reduce((s, x) => s + (x.steps || 0), 0);
+      document.getElementById("todayKm").textContent = km.toFixed(2) + " كم";
+      document.getElementById("todaySub").textContent = `قيادة: ${hrs.toFixed(2)} س | خطوات: ${steps}`;
+      document.getElementById("tripsBody").innerHTML = state.trips.length
+        ? state.trips.map(t => `<tr><td>${t.date}</td><td>${t.mode}</td><td>${t.km.toFixed(2)}</td><td>${t.driveHours.toFixed(2)}</td><td>${t.steps}</td></tr>`).join("")
+        : `<tr><td colspan="5" style="text-align:center;color:var(--muted)">لا توجد رحلات</td></tr>`;
+    }
+
+    renderTrips();
+    setInterval(() => renderActive(Date.now()), 1000);
   </script>
 </body>
 </html>
